@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ecore:EPackage xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns:ecore="http://www.eclipse.org/emf/2002/Ecore" name="shelly" nsURI="urn:shelly-model:core:1.0" nsPrefix="shelly">
+  <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel">
+    <details key="documentation" value="Shelly devices (Gen1 MQTT API). Capabilities are abstract interfaces; device classes combine them through eSuperTypes. The MQTT binding is declared with 'shelly.mqtt' annotations: 'topic' is relative to shellies/&lt;deviceId>/, '${channel}' is replaced by the channel of the device class, 'field' selects a member of a JSON payload, 'scale' multiplies numbers. Operations publish 'payload' to 'topic'; '${parameter}' is replaced by the argument, or by the current value of the attribute with the same name when the argument is missing."/>
+  </eAnnotations>
+  <eClassifiers xsi:type="ecore:EClass" name="Device" abstract="true">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel"><details key="documentation" value="A Shelly device on the MQTT broker. Concrete classes name the model they stand for in the 'shelly.device' annotation (key 'type' = model reported in the announce message, key 'channel' = output topic)."/></eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="deviceId" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel"><details key="documentation" value="MQTT id, e.g. shelly1-40F5201D4930."/></eAnnotations>
+      <eAnnotations source="shelly.mqtt"><details key="topic" value="announce"/><details key="field" value="id"/></eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="friendlyName" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel"><details key="documentation" value="Name given by the user in the device settings."/></eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="mac" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="shelly.mqtt"><details key="topic" value="announce"/><details key="field" value="mac"/></eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="ipAddress" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="shelly.mqtt"><details key="topic" value="announce"/><details key="field" value="ip"/></eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="firmware" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EString">
+      <eAnnotations source="shelly.mqtt"><details key="topic" value="announce"/><details key="field" value="fw_ver"/></eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="online" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EBoolean">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel"><details key="documentation" value="Connection to the broker (last will of the device)."/></eAnnotations>
+      <eAnnotations source="shelly.mqtt"><details key="topic" value="online"/></eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Capability" abstract="true" interface="true">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel"><details key="documentation" value="Root of all capabilities."/></eAnnotations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Switch" abstract="true" interface="true" eSuperTypes="#//Capability">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel"><details key="documentation" value="Switchable output (relay or light channel)."/></eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="state" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EBoolean">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel"><details key="documentation" value="True when the output is on."/></eAnnotations>
+      <eAnnotations source="shelly.mqtt"><details key="topic" value="${channel}"/></eAnnotations>
+    </eStructuralFeatures>
+    <eOperations name="on">
+      <eAnnotations source="shelly.mqtt"><details key="topic" value="${channel}/command"/><details key="payload" value="on"/></eAnnotations>
+    </eOperations>
+    <eOperations name="off">
+      <eAnnotations source="shelly.mqtt"><details key="topic" value="${channel}/command"/><details key="payload" value="off"/></eAnnotations>
+    </eOperations>
+    <eOperations name="toggle">
+      <eAnnotations source="shelly.mqtt"><details key="topic" value="${channel}/command"/><details key="payload" value="toggle"/></eAnnotations>
+    </eOperations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Input" abstract="true" interface="true" eSuperTypes="#//Capability">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel"><details key="documentation" value="Wired switch input SW."/></eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="input" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EBoolean">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel"><details key="documentation" value="True when the input is closed."/></eAnnotations>
+      <eAnnotations source="shelly.mqtt"><details key="topic" value="input/0"/></eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="PowerMeter" abstract="true" interface="true" eSuperTypes="#//Capability">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel"><details key="documentation" value="Power measurement of the output."/></eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="power" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EDouble">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel"><details key="documentation" value="Active power in W."/></eAnnotations>
+      <eAnnotations source="shelly.mqtt"><details key="topic" value="${channel}/power"/></eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="energy" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EDouble">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel"><details key="documentation" value="Energy since reboot in Wh (the device reports watt-minutes)."/></eAnnotations>
+      <eAnnotations source="shelly.mqtt"><details key="topic" value="${channel}/energy"/><details key="scale" value="0.016666666666666666"/></eAnnotations>
+    </eStructuralFeatures>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="ColorLight" abstract="true" interface="true" eSuperTypes="#//Capability">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel"><details key="documentation" value="RGBW output in color mode."/></eAnnotations>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="red" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel"><details key="documentation" value="Red 0..255."/></eAnnotations>
+      <eAnnotations source="shelly.mqtt"><details key="topic" value="${channel}/status"/><details key="field" value="red"/></eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="green" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel"><details key="documentation" value="Green 0..255."/></eAnnotations>
+      <eAnnotations source="shelly.mqtt"><details key="topic" value="${channel}/status"/><details key="field" value="green"/></eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="blue" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel"><details key="documentation" value="Blue 0..255."/></eAnnotations>
+      <eAnnotations source="shelly.mqtt"><details key="topic" value="${channel}/status"/><details key="field" value="blue"/></eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="white" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel"><details key="documentation" value="White 0..255."/></eAnnotations>
+      <eAnnotations source="shelly.mqtt"><details key="topic" value="${channel}/status"/><details key="field" value="white"/></eAnnotations>
+    </eStructuralFeatures>
+    <eStructuralFeatures xsi:type="ecore:EAttribute" name="gain" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel"><details key="documentation" value="Brightness of the color channels 0..100."/></eAnnotations>
+      <eAnnotations source="shelly.mqtt"><details key="topic" value="${channel}/status"/><details key="field" value="gain"/></eAnnotations>
+    </eStructuralFeatures>
+    <eOperations name="setColor">
+      <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel"><details key="documentation" value="Switches the output on with the given color. Missing arguments keep the current value."/></eAnnotations>
+      <eAnnotations source="shelly.mqtt"><details key="topic" value="${channel}/set"/><details key="payload" value="{&quot;turn&quot;:&quot;on&quot;,&quot;red&quot;:${red},&quot;green&quot;:${green},&quot;blue&quot;:${blue},&quot;white&quot;:${white},&quot;gain&quot;:${gain}}"/></eAnnotations>
+      <eParameters name="red" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+      <eParameters name="green" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+      <eParameters name="blue" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+      <eParameters name="white" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+      <eParameters name="gain" eType="ecore:EDataType http://www.eclipse.org/emf/2002/Ecore#//EInt"/>
+    </eOperations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Shelly1" eSuperTypes="#//Device #//Switch #//Input">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel"><details key="documentation" value="Shelly 1, one relay without power measurement."/></eAnnotations>
+    <eAnnotations source="shelly.device"><details key="type" value="SHSW-1"/><details key="channel" value="relay/0"/></eAnnotations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="Shelly1PM" eSuperTypes="#//Device #//Switch #//Input #//PowerMeter">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel"><details key="documentation" value="Shelly 1PM, one relay with power measurement."/></eAnnotations>
+    <eAnnotations source="shelly.device"><details key="type" value="SHSW-PM"/><details key="channel" value="relay/0"/></eAnnotations>
+  </eClassifiers>
+  <eClassifiers xsi:type="ecore:EClass" name="ShellyRGBW2Color" eSuperTypes="#//Device #//Switch #//Input #//PowerMeter #//ColorLight">
+    <eAnnotations source="http://www.eclipse.org/emf/2002/GenModel"><details key="documentation" value="Shelly RGBW2 in color mode (one RGBW output). White mode with four channels is not modelled."/></eAnnotations>
+    <eAnnotations source="shelly.device"><details key="type" value="SHRGBW2"/><details key="channel" value="color/0"/></eAnnotations>
+  </eClassifiers>
+</ecore:EPackage>
