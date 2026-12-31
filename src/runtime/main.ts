@@ -15,23 +15,28 @@
  *   HTTP_PORT       default 8091
  *   DDSR_BROKER     broker REST root; when set, devices are registered there
  *   DDSR_ADVERTISE  base URL consumers use to reach this API (default http://<first non-local IPv4>:HTTP_PORT)
+ *   DDSR_TOKEN_URI … in the portal: the token of the application's own client, see portal.ts
+ *
+ * Empty values count as unset (a package's configuration hands '' for a field left empty).
  */
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { networkInterfaces } from 'node:os';
+import { hostname, networkInterfaces } from 'node:os';
 import type { EAttribute, EClass } from '@emfts/core';
 import { Binding, PREFIX } from './binding.ts';
 import { DdsrRegistration } from './ddsr.ts';
+import { Bearer, portalFromEnv } from './portal.ts';
 import { loadModels, type ShellyDevice } from './model.ts';
 
 const root = new URL('../..', import.meta.url).pathname;
-const env = (key: string, fallback: string): string => process.env[key] ?? fallback;
+const env = (key: string, fallback: string): string => process.env[key] || fallback;
 const modelDir = env('MODEL_DIR', join(root, 'model'));
 const models = loadModels(modelDir);
 
 const mqtt = createRequire(join(env('MQTT_LIB', '/app/node_modules/mqtt'), 'package.json'))('.');
-const client = mqtt.connect(env('MQTT_URL', 'mqtt://localhost:1883'), { clientId: `shelly-runtime-${process.pid}` });
+// unique per host: in a container the pid is always 1, and two runtimes with one id push each other off the broker
+const client = mqtt.connect(env('MQTT_URL', 'mqtt://localhost:1883'), { clientId: `shelly-runtime-${hostname()}-${process.pid}` });
 const binding = new Binding(models, (topic, payload) => client.publish(topic, payload));
 
 function state(device: ShellyDevice): Record<string, unknown> {
@@ -53,11 +58,14 @@ function state(device: ShellyDevice): Record<string, unknown> {
 let registration: DdsrRegistration | null = null;
 const port = Number(env('HTTP_PORT', '8091'));
 if (process.env.DDSR_BROKER) {
+  const access = portalFromEnv();
   const ip = Object.values(networkInterfaces()).flat().find((a) => a && a.family === 'IPv4' && !a.internal)?.address ?? 'localhost';
   registration = new DdsrRegistration(modelDir, models.shelly, {
     broker: process.env.DDSR_BROKER, advertisedHost: env('DDSR_ADVERTISE', `http://${ip}:${port}`),
-    provider: 'shelly-runtime', requestor: 'shelly-runtime',
+    provider: access?.clientId ?? 'shelly-runtime', requestor: access?.clientId ?? 'shelly-runtime',
+    bearer: new Bearer(access), issuer: access?.issuer, audience: access?.audience,
   });
+  if (access) console.log(`DDSR: registering as client ${access.clientId} at ${process.env.DDSR_BROKER}`);
 }
 const register = (device: ShellyDevice): void => {
   if (!registration) return;
