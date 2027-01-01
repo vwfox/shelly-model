@@ -10,6 +10,8 @@
  *
  * Environment:
  *   MQTT_URL        broker                  (default mqtt://localhost:1883)
+ *   MQTT_TOPIC_PREFIX, MQTT_CA_FILE, MQTT_CERT_FILE, MQTT_KEY_FILE, MQTT_USERNAME, MQTT_PASSWORD_FILE …
+ *                   prefix and sign-in at the broker, see mqtt-access.ts
  *   MQTT_LIB        mqtt package directory  (default /app/node_modules/mqtt, from the Zigbee2MQTT image)
  *   MODEL_DIR       model directory         (default ../../model)
  *   HTTP_PORT       default 8091
@@ -27,6 +29,7 @@ import type { EAttribute, EClass } from '@emfts/core';
 import { Binding, PREFIX } from './binding.ts';
 import { DdsrRegistration } from './ddsr.ts';
 import { Bearer, portalFromEnv } from './portal.ts';
+import { describe, incoming, mqttAccessFromEnv, outgoing } from './mqtt-access.ts';
 import { loadModels, type ShellyDevice } from './model.ts';
 
 const root = new URL('../..', import.meta.url).pathname;
@@ -36,8 +39,10 @@ const models = loadModels(modelDir);
 
 const mqtt = createRequire(join(env('MQTT_LIB', '/app/node_modules/mqtt'), 'package.json'))('.');
 // unique per host: in a container the pid is always 1, and two runtimes with one id push each other off the broker
-const client = mqtt.connect(env('MQTT_URL', 'mqtt://localhost:1883'), { clientId: `shelly-runtime-${hostname()}-${process.pid}` });
-const binding = new Binding(models, (topic, payload) => client.publish(topic, payload));
+const access = mqttAccessFromEnv(process.env, { url: 'mqtt://localhost:1883', clientId: `shelly-runtime-${hostname()}-${process.pid}` });
+const client = mqtt.connect(access.url, access.options);
+// the binding sees the topics of the devices (shellies/…); the prefix is only on the broker (mqtt-access.ts)
+const binding = new Binding(models, (topic, payload) => client.publish(outgoing(access.prefix, topic), payload));
 
 function state(device: ShellyDevice): Record<string, unknown> {
   const eClass = device.object.eClass() as EClass;
@@ -95,12 +100,15 @@ binding.onDevice = (device) => {
 binding.onChange = (device, attribute, value) => console.log(`${device.id}: ${attribute} = ${JSON.stringify(value)}`);
 
 client.on('connect', () => {
-  console.log('MQTT connected');
-  client.subscribe(`${PREFIX}#`);
+  console.log(`MQTT connected to ${describe(access)}`);
+  client.subscribe(outgoing(access.prefix, `${PREFIX}#`));
   binding.requestAnnounce();
 });
 client.on('error', (e: Error) => console.warn(`MQTT: ${e.message}`));
-client.on('message', (topic: string, payload: Buffer) => binding.handle(topic, payload.toString()));
+client.on('message', (topic: string, payload: Buffer) => {
+  const own = incoming(access.prefix, topic);
+  if (own !== undefined) binding.handle(own, payload.toString());
+});
 
 const server = createServer(async (req, res) => {
   res.setHeader('access-control-allow-origin', '*');
